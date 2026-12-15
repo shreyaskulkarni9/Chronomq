@@ -1,5 +1,0 @@
-com\chronomq\storage\LogSegment.class
-com\chronomq\storage\RecordCodec.class
-com\chronomq\storage\LogSegment$IndexEntry.class
-com\chronomq\storage\RecordCodec$CorruptRecordException.class
-com\chronomq\storage\LogRecord.class

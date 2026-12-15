@@ -1,4 +1,0 @@
--------------------------------------------------------------------------------
-Test set: com.chronomq.storage.LogSegmentTest
--------------------------------------------------------------------------------
-Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.212 s -- in com.chronomq.storage.LogSegmentTest
