@@ -148,4 +148,60 @@ public final class SegmentedLog implements AutoCloseable {
             throw firstError;
         }
     }
+    public long earliestOffset() {
+        Map.Entry<Long, LogSegment> first = segments.firstEntry();
+        return first == null ? 0L : first.getValue().baseOffset();
+    }
+
+    public long logEndOffset() {
+        return nextOffset();
+    }
+
+    public boolean isEmpty() {
+        return logEndOffset() <= earliestOffset();
+    }
+    
+    public List<LogRecord> readRange(long startOffset, int maxBytes) throws IOException {
+        if (maxBytes <= 0) {
+            throw new IllegalArgumentException("maxBytes must be > 0");
+        }
+        long endOffset = logEndOffset();
+        if (startOffset < 0 || startOffset >= endOffset) {
+            return List.of();
+        }
+
+        List<LogRecord> result = new ArrayList<>();
+        int totalBytes = 0;
+
+        Map.Entry<Long, LogSegment> entry = segments.floorEntry(startOffset);
+        if (entry == null) {
+            entry = segments.firstEntry();
+        }
+
+        long cursor = startOffset;
+        while (entry != null && cursor < endOffset) {
+            LogSegment seg = entry.getValue();
+            if (cursor < seg.baseOffset()) {
+                cursor = seg.baseOffset();
+            }
+
+            while (cursor < seg.nextOffset() && cursor < endOffset) {
+                LogRecord record = seg.readAtOffset(cursor);
+                if (record == null) {
+                    break;
+                }
+                int recSize = RecordCodec.encodedSize(record.key(), record.value());
+                if (!result.isEmpty() && totalBytes + recSize > maxBytes) {
+                    return result;
+                }
+                result.add(record);
+                totalBytes += recSize;
+                cursor++;
+            }
+
+            entry = segments.higherEntry(entry.getKey());
+        }
+
+        return result;
+    }
 }

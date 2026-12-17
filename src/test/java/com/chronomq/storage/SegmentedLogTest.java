@@ -2,8 +2,10 @@ package com.chronomq.storage;
 
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import org.junit.jupiter.api.Test;
@@ -42,6 +44,34 @@ class SegmentedLogTest {
             assertTrue(reopened.segmentCount() > 1);
             assertEquals(totalWritten, reopened.append(20_000L, "k-after".getBytes(StandardCharsets.UTF_8), payload));
             assertEquals("k-after", new String(reopened.read(totalWritten).key(), StandardCharsets.UTF_8));
+        }
+    }
+
+    @Test
+    void readsAcrossMultipleSegmentsBoundedByMaxBytes() throws Exception {
+        byte[] payload = "0123456789abcdef0123456789abcdef".getBytes(StandardCharsets.UTF_8); // 32 bytes
+        long smallSegmentMax = 240L;
+
+        try (SegmentedLog log = new SegmentedLog(tempDir, smallSegmentMax, 64)) {
+            assertTrue(log.isEmpty());
+            assertEquals(0L, log.earliestOffset());
+
+            for (long i = 0; i < 25; i++) {
+                log.append(5_000L + i, ("k-" + i).getBytes(StandardCharsets.UTF_8), payload);
+            }
+
+            assertFalse(log.isEmpty());
+            assertEquals(25L, log.logEndOffset());
+            assertTrue(log.segmentCount() >= 3);
+
+            List<LogRecord> batch = log.readRange(4L, 130);
+            assertEquals(2, batch.size());
+            assertEquals(4L, batch.get(0).offset());
+            assertEquals(5L, batch.get(1).offset());
+
+            List<LogRecord> tail = log.readRange(20L, 10_000);
+            assertEquals(5, tail.size());
+            assertEquals(24L, tail.get(4).offset());
         }
     }
 }
