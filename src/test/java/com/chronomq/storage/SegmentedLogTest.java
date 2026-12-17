@@ -74,4 +74,20 @@ class SegmentedLogTest {
             assertEquals(24L, tail.get(4).offset());
         }
     }
+
+    @Test
+    void handlesEmptyLogAndOutOfRangeReadsCleanly() throws Exception {
+        try (SegmentedLog log = new SegmentedLog(tempDir, 1024, 64)) {
+            assertTrue(log.isEmpty());
+            assertEquals(0L, log.earliestOffset());
+            assertEquals(0L, log.logEndOffset());
+            assertTrue(log.readRange(0L, 512).isEmpty());
+
+            log.append(1_000L, "k".getBytes(StandardCharsets.UTF_8), "v".getBytes(StandardCharsets.UTF_8));
+            assertFalse(log.isEmpty());
+            assertEquals(1L, log.logEndOffset());
+            assertTrue(log.readRange(1L, 512).isEmpty());
+            assertTrue(log.readRange(-1L, 512).isEmpty());
+        }
+    }
 }
